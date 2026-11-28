@@ -209,6 +209,19 @@ If the user provides a different command (e.g. they paste `bun test --watch ...`
 
 In memory, hold a tuple `(section, index, decision, note?)` for each item — `section` is `ac` or `tp`. Do not write to GitHub yet — batch the body edit at the end so a mid-walk abort leaves the issue clean.
 
+#### 4d. Show auto-run results
+
+Before the step 7 summary, for each auto-run item print:
+
+```
+[<AC|TP> <i>] <item>
+   $ <command>
+   pass            (or: fail (exit <code>))
+   <1–3 lines of evidence>
+```
+
+A failed auto-run item records `(section, i, fail, note)` where `note` = exit code + key evidence line. No failure prompt fires for auto-run items.
+
 ### 5. Apply ticks
 
 Fetch the body, rewrite **both** the `## Acceptance` block and the `## Test Plan` block in place (only the sections that were walked):
