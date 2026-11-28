@@ -58,7 +58,7 @@ You don't need `/solo:init` to start capturing — `/solo:capture` works out of 
 | `/solo:loop` | Run every planned issue end-to-end autonomously (start → implement → test → done + PR; with `review.check` set, also answers PR review findings) | — |
 | `/solo:test` | Walk the test plan, run or verify each item, tick passed | `<issue#>` |
 | `/solo:done` | Record outcome + close + open a rich PR (Summary + AC + Test Plan + Notes); refuses on unticked AC/Test Plan unless `--force`; with `review.check` set, answers PR review findings then watches for merge | `<issue#> [--force]` |
-| `/solo:plan` | Triage the Inbox into planned work | — |
+| `/solo:plan` | Triage the Inbox (and open issues with no `status:*` label) into planned work | — |
 | `/solo:retro` | Reflect on closed work — cycle time + rework from issue metadata | `[<milestone> \| --since <date> \| --last <N>]` |
 | `/solo:release` | Tag from trunk, generate notes, close milestone | `[--dry-run]` |
 | `/solo:init` | Idempotent setup (labels + config) | — |

@@ -1,11 +1,11 @@
 ---
-description: Review inbox and plan tasks (set priority, size, status)
+description: Review inbox (and unlabeled open issues) and plan tasks (set priority, size, status)
 allowed-tools: [Bash]
 ---
 
 # /solo:plan
 
-Turn raw captures from the Inbox into planned work. Be efficient — batch the decisions.
+Turn raw captures from the Inbox — plus open issues that carry no `status:*` label (opened via GitHub web / `gh issue create`) — into planned work. Be efficient — batch the decisions.
 
 Also offers a backfill pass for legacy issues missing a milestone (step 8) when strict milestone mode is on.
 
@@ -19,7 +19,7 @@ Also offers a backfill pass for legacy issues missing a milestone (step 8) when 
 
 The `language:` value drives the prose language of the AC + Test Plan suggestions in step 6. Section headings (`## Acceptance`, `## Test Plan`) and machine-parsed markers stay in English regardless — see step 6 for the rule.
 
-### 2. Fetch inbox
+### 2. Fetch inbox + unlabeled
 
 ```bash
 gh issue list --repo <owner/repo> --state open \
@@ -27,26 +27,39 @@ gh issue list --repo <owner/repo> --state open \
   --json number,title,labels,assignees
 ```
 
+Then collect open issues that carry no `status:*` label at all:
+
+```bash
+gh issue list --repo <owner/repo> --state open --limit 200 \
+  --json number,title,body,labels,assignees
+```
+
+Filter client-side: keep an issue only when none of its `labels[].name` starts with `status:`. Mark these items `unlabeled` (inbox items are not marked). Issues carrying any other `status:*` (planned / in-progress / blocked / done) are not pulled in.
+
 `assignees` is an array of objects; the `.login` of each entry is used by the renderer in step 3 to prefix the title (see `display.show_assignee` config). An empty array means unassigned.
 
-If empty: print `📭 Inbox is empty.` and stop.
+If both lists are empty: print `📭 Inbox is empty.` and stop.
 
 ### 3. Present the batch
 
-Render a numbered list of inbox items with their current type:
+Render a numbered list: inbox items first, then unlabeled items. `<count>` covers both.
 
 ```
 📋 Inbox (<count>):
   [1] #<n> [<type>] @<login> <title>
   [2] #<n> [<type>] @<login> <title>
+  [3] #<n> [<type>] (unlabeled) @<login> <title>
+  [4] #<n> [<type> (guessed)] (unlabeled) @<login> <title>
   …
 ```
 
-**Assignee prefix:** between the `[type]` bracket and `<title>`, render the issue's assignees as `@<login>` (or `@a,@b` joined by commas for multiple, no spaces). Drop the prefix entirely (no `@?`, no placeholder) when the assignee array is empty. Rendering is gated by `display.show_assignee` (read in step 1): explicit `true`/`false` overrides; unset is auto — on when any fetched inbox issue carries an assignee, off otherwise.
+**Type guess:** for an item with no `type:*` label (normally an unlabeled one), guess the type from title + body with the same keyword rules as `commands/capture.md` step 3 "Infer type from text" (fallback `type:task`) and render it as `[<type> (guessed)]`. Never overwrite an existing `type:*`.
+
+**Assignee prefix:** between the `[type]` bracket and `<title>`, render the issue's assignees as `@<login>` (or `@a,@b` joined by commas for multiple, no spaces). Drop the prefix entirely (no `@?`, no placeholder) when the assignee array is empty. Rendering is gated by `display.show_assignee` (read in step 1): explicit `true`/`false` overrides; unset is auto — on when any fetched issue (inbox or unlabeled) carries an assignee, off otherwise.
 
 Then ask the user once for a batch decision. Accept either:
 
-- **One-line shorthand per item:** `1: high m` (priority size), `2: low xs milestone:v1`, `3: skip` (leave in inbox).
+- **One-line shorthand per item:** `1: high m` (priority size), `2: low xs milestone:v1`, `3: skip` (leave as is — an inbox item stays in inbox, an unlabeled item stays unlabeled).
 - **Bulk:** `all: med m` to apply the same priority/size to every item.
 
 Allowed values:
@@ -65,10 +78,10 @@ Allowed values:
 
    [b]reakdown — let me suggest sub-issues
    [k]eep as xl   — plan anyway
-   [s]kip          — leave in inbox
+   [s]kip          — leave as is
 ```
 
-On `b`, run the **xl breakdown flow** (below) for that item, then move to the next xl item. On `k`, allow `xl` and continue. On `s`, drop the item from this plan pass and leave it in `status:inbox`. Only after every xl item has been resolved do you proceed to step 4.
+On `b`, run the **xl breakdown flow** (below) for that item, then move to the next xl item. On `k`, allow `xl` and continue. On `s`, drop the item from this plan pass and leave it as is (`status:inbox` or unlabeled). Only after every xl item has been resolved do you proceed to step 4.
 
 `xl` is allowed (it's just a flag for "needs breakdown"), but solo follows trunk-based development — long-lived branches are an anti-pattern.
 
@@ -120,11 +133,12 @@ Before applying any changes, print:
 About to apply:
   #<n>  +priority:high  +size:m   inbox → planned
   #<n>  +priority:low   +size:xs  +milestone:v1   inbox → planned
+  #<n>  +type:bug  +priority:med  +size:s            unlabeled → planned
   #<n>  (skipped)
 Confirm? [y/N]
 ```
 
-Only `y` proceeds. Anything else aborts with no changes.
+Rows for items with a guessed type show `+type:<guess>`; unlabeled rows read `unlabeled → planned`. Only `y` proceeds. Anything else aborts with no changes.
 
 ### 5. Apply
 
@@ -141,13 +155,24 @@ For each non-skipped item:
    gh label create "size:l"  --color "7c3aed" --force --repo <owner/repo>
    gh label create "size:xl" --color "6d28d9" --force --repo <owner/repo>
    gh label create "status:planned" --color "fbbf24" --force --repo <owner/repo>
+   gh label create "type:feature"  --color "1f77b4" --force --repo <owner/repo>
+   gh label create "type:bug"      --color "d62728" --force --repo <owner/repo>
+   gh label create "type:task"     --color "2ca02c" --force --repo <owner/repo>
+   gh label create "type:idea"     --color "9467bd" --force --repo <owner/repo>
+   gh label create "type:research" --color "17becf" --force --repo <owner/repo>
    ```
-   (Only create the ones you actually need; the `--force` keeps it idempotent.)
+   (The `type:*` labels are needed only for guessed types on items lacking one. Only create the ones you actually need; the `--force` keeps it idempotent.)
 2. Apply labels + status swap in one edit:
    ```bash
    gh issue edit <n> --repo <owner/repo> \
      --add-label "priority:<x>,size:<y>,status:planned" \
      --remove-label "status:inbox" \
+     [--milestone "<name>"]
+   ```
+   For an **unlabeled** item, add the guessed type (when it had no `type:*`) and omit `--remove-label` — there is no `status:inbox` to remove, and `status:inbox` is never added:
+   ```bash
+   gh issue edit <n> --repo <owner/repo> \
+     --add-label "[type:<guess>,]priority:<x>,size:<y>,status:planned" \
      [--milestone "<name>"]
    ```
 
