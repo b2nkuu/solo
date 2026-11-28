@@ -59,12 +59,8 @@ With `--no-branch`, skip every git guard below and go straight to step 2 — not
   - `branch.enabled` (default `true`) — if `false`, stop with `❌ branch creation disabled in .solo/config.yml; use --no-branch or /solo:capture`.
   - `branch.pattern` (default `{prefix}/{issue}-{slug}`)
   - `trunk.name` (default `main`)
-- Fetch and sync trunk:
-  ```bash
-  git fetch origin <trunk>
-  git switch <trunk> && git pull --ff-only
-  ```
-  If the trunk pull fails (uncommitted changes on trunk, divergence) → stop with `❌ trunk <trunk> is out of sync — resolve before fast-tracking`.
+- Fetch and sync trunk (canonical: `commands/start.md` step 5; inline copy): Always `git fetch origin <trunk>` first. Trunk is checked out in another worktree when `git worktree list --porcelain` has a `branch refs/heads/<trunk>` entry whose `worktree` path is not `git rev-parse --show-toplevel`. If not: `git switch <trunk> && git pull --ff-only`, then branch from `<trunk>`. If so: do not switch, do not ask — branch from `origin/<trunk>` (git would refuse the switch: `fatal: '<trunk>' is already used by worktree at …`). Ask/stop only for real failures (divergence, local changes on trunk).
+  If a real failure occurs (uncommitted changes on trunk, divergence) → stop with `❌ trunk <trunk> is out of sync — resolve before fast-tracking`.
 - Check `git status --porcelain`:
   - Non-empty → stop with `❌ working tree is dirty — commit or stash before fast-tracking`. No issue is created.
 - Resolve the `branch.pattern` tokens (canonical rules: **Appendix: branch.pattern** in `commands/start.md`; inline copy here):
@@ -121,7 +117,8 @@ Run the existing `/solo:start` branch flow (see `commands/start.md` step 5) usin
 - Defense-in-depth check: `git show-ref --verify --quiet refs/heads/<branch>`. If it somehow exists, stop with `❌ branch <branch> already exists (issue #<n> was created — recover with /solo:start <n>)`.
 - Create and switch:
   ```bash
-  git switch -c <branch>
+  git switch -c <branch>                  # trunk not elsewhere
+  git switch -c <branch> origin/<trunk>   # trunk checked out in another worktree
   ```
 - Record the branch name in the issue body's `<!-- solo:metadata -->` `branch:` field, and set `started: <YYYY-MM-DD>` (same edit flow as `/solo:start` step 4).
 

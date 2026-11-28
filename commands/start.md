@@ -102,7 +102,7 @@ Read TBD config from `.solo/config.yml`:
 Pre-branch hygiene:
 
 - `git rev-parse --is-inside-work-tree` must return `true` — else skip branch creation, print `(not a git repo — skipped branch)`.
-- Branch **from** `trunk.name`, not from whatever the current branch is. First: `git fetch origin <trunk>` then `git switch <trunk> && git pull --ff-only`. If that fails (uncommitted changes, divergence), ask the user before continuing.
+- Branch **from** `trunk.name`, not from whatever the current branch is. Always `git fetch origin <trunk>` first. Trunk is checked out in another worktree when `git worktree list --porcelain` has a `branch refs/heads/<trunk>` entry whose `worktree` path is not `git rev-parse --show-toplevel`. If not: `git switch <trunk> && git pull --ff-only`, then branch from `<trunk>`. If so: do not switch, do not ask — branch from `origin/<trunk>` (git would refuse the switch: `fatal: '<trunk>' is already used by worktree at …`). Ask/stop only for real failures (divergence, local changes on trunk). (canonical; copied in `fast-track.md` step 1 and `loop.md` step 5.)
 - After trunk is up to date, check `git status --porcelain`:
   - Empty → create the branch automatically.
   - Non-empty → ask: `Working tree is dirty. Create branch anyway? [y/N]`. Only proceed on `y`.
@@ -110,7 +110,8 @@ Pre-branch hygiene:
 Build the branch name from `branch.pattern` per the **Name** rule in the **Appendix: branch.pattern** at the bottom of this file (`{prefix}` from the issue's `type:*` label, `{issue}` = the issue number, `{slug}` from the title).
 
 ```bash
-git switch -c <branch-name>
+git switch -c <branch-name>                  # trunk not elsewhere
+git switch -c <branch-name> origin/<trunk>   # trunk checked out in another worktree
 ```
 
 Record the branch name in metadata `branch:` field (same body-edit flow as step 4, including a block appended per step 4 when none existed).

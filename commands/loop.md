@@ -133,13 +133,7 @@ Anything other than `y` (case-insensitive) → abort. The batch confirm is stric
 
 ### 5. Sync trunk
 
-Once for the whole batch:
-
-```bash
-git fetch origin <trunk>
-git switch <trunk>
-git pull --ff-only
-```
+Once for the whole batch (canonical: `commands/start.md` step 5; inline copy): Always `git fetch origin <trunk>` first. Trunk is checked out in another worktree when `git worktree list --porcelain` has a `branch refs/heads/<trunk>` entry whose `worktree` path is not `git rev-parse --show-toplevel`. If not: `git switch <trunk> && git pull --ff-only`, then branch from `<trunk>`. If so: do not switch, do not ask — branch from `origin/<trunk>` (git would refuse the switch: `fatal: '<trunk>' is already used by worktree at …`). Ask/stop only for real failures (divergence, local changes on trunk). Record the chosen base ref (`<trunk>` or `origin/<trunk>`) as `<base>`.
 
 Fail-fast if trunk can't be brought clean — ask the user before any worktree is created.
 
@@ -168,7 +162,7 @@ The orchestrator does this itself via `Bash`/`gh`, **serially** per issue, so th
    - `{issue}` = `<n>`.
    - `{slug}`: lowercase the title, replace each run of characters outside `[a-z0-9]` with `-`, trim `-` from both ends; if longer than 40 chars, keep the longest run of whole `-`-separated words that fits in 40 (hard-cut at 40 when the first word alone is longer); if empty, use `issue`.
 3. `worktree_path = <repo>/<loop.worktree_root>/<n>`.
-4. `git worktree add "<worktree_path>" -b "<branch>" "<trunk>"` — branch + dedicated worktree created off the just-synced trunk.
+4. `git worktree add "<worktree_path>" -b "<branch>" "<base>"` — branch + dedicated worktree created off the base ref recorded in step 5.
 5. Fetch the issue body, set `started: <claimed_at>` (the orchestrator-stamped value, **not** a freshly resolved "today") and `branch: <branch>` in the `<!-- solo:metadata -->` block, `gh issue edit --body-file`.
 
 If any step in Claim fails for a given issue, that issue's pipeline fails immediately with the partial state recorded. Other pipelines are unaffected.
