@@ -6,7 +6,7 @@ allowed-tools: [Bash]
 
 # /solo:test
 
-Walk through every item under `## Acceptance` **and** `## Test Plan` on an issue, decide per item (run a command, manual verify, fail, or skip), and tick what passed back into the body.
+Walk through every item under `## Acceptance` **and** `## Test Plan` on an issue, tick what passed back into the body. Confident read-only checks run automatically; only manual, unsure, or side-effecting items are prompted (run a command, manual verify, fail, or skip).
 
 Use this after the work is done but before `/solo:done` — it converts both the promised acceptance criteria and the verification plan from intentions into a checked record of what was actually verified. AC and Test Plan get the same per-item rigor; closing should mean every promise + every verification was inspected one by one.
 
@@ -187,6 +187,8 @@ When unsure → NEEDS-PROMPT.
 
 #### 4b. Prompt
 
+Used only for NEEDS-PROMPT items; AUTO-RUN items never reach this prompt.
+
 ```
 [<Section> <i>/<N>] <item text>
    suggested: <command or "(manual — verify yourself)">
@@ -264,7 +266,7 @@ If `<F_ac> + <F_tp> == 0` and every walked item is now ticked, add:
 
 - **Walk AC and TP with equal rigor.** Both are checkboxes the user promised. Both deserve per-item inspection before close.
 - **AC suggestions look at implementation; TP suggestions run verifications.** Don't blur the two — AC asks "does the code do this?", TP asks "does this check pass?"
-- **Never auto-run without `r`.** The user picks `r` explicitly per item or section; you do not chain runs across items.
+- **Auto-run only confident read-only checks.** Never auto-run side-effecting, manual, or unsure items — those need an explicit `r` from the user, per item.
 - **Never tick fail items.** A failed step is the truth — surface it, regardless of which section it's in.
 - **Batch the body write.** All ticks (both sections) + the Notes line go in one `gh issue edit --body-file` call after the walk.
 - **Read-only on issue body until the end.** This makes `Ctrl-C` mid-walk safe.
