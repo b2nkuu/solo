@@ -63,17 +63,19 @@ If a section was skipped because it was skippable, omit its block and add a sing
 
 ### 4. Decide per section — batch first, then walk
 
-For each non-skippable section (Acceptance first, then Test Plan), first try a batch decision (step 4-batch). If the user gives an empty input, fall through to the per-item walk (step 4a–4c). If the user gives an accepted batch verdict, skip the walk for that section.
+First, suggest a check for every item in both sections and classify it (step 4a, "Confidence classification"). Then **run every AUTO-RUN item immediately, no prompt** — both sections, before any batch prompt. Exit `0` = pass, anything else = fail; capture the last ~10 lines of combined stdout/stderr. Auto-run items are never re-asked.
+
+The remaining NEEDS-PROMPT items are **pending**. For each non-skippable section (Acceptance first, then Test Plan) with at least one pending item, try a batch decision (step 4-batch). If the user gives an empty input, fall through to the walk of pending items (step 4a–4c). If the user gives an accepted batch verdict, skip the walk for that section. A section with zero pending items gets no batch prompt and no walk.
 
 #### 4-batch. Batch decision (optional)
 
-Offer a batch decision **per section that will be walked**. Acceptance first, then Test Plan. For each non-skippable section, show:
+Offer a batch decision **per section that has pending items**. Acceptance first, then Test Plan. For each such section, show:
 
 ```
 Batch decision for <Section> (<N> items)? (e.g. "all:m", "all:s", "1,3:m, 2:f", or enter to walk one-by-one):
 ```
 
-`<Section>` is `Acceptance` or `Test Plan`. `<N>` is the number of items in that section.
+`<Section>` is `Acceptance` or `Test Plan`. `<N>` is the number of **pending** items in that section. List only the pending items above the prompt, keeping their original indices (e.g. pending `[2]` and `[4]` stay `[2]` and `[4]`) so `[TP 2]` stays unambiguous. Every verb below applies to pending items only; auto-run items are never touched by a batch decision.
 
 Parse the response. Whitespace around tokens is ignored. Accepted shapes:
 
@@ -82,7 +84,7 @@ Parse the response. Whitespace around tokens is ignored. Accepted shapes:
   - `m` — mark every item pass (manual).
   - `s` — leave every item unchanged.
   - (No `all:f` and no `all:r` — failing or running everything in one shot is too dangerous; force per-item if the user wants that.)
-- **Comma-grouped index decisions** — one or more groups separated by `,`. Each group is `<indices>:<verb>` where `<indices>` is one or more comma-joined integers (e.g. `1,3:m` or `2:f`). Verbs are `m`, `f`, or `s`. Every item in the section must appear in exactly one group; missing indices are treated as `s` only if the user did not list them — but if the parser sees any group at all, only listed indices are touched and the rest are left unchanged (effectively `s`).
+- **Comma-grouped index decisions** — one or more groups separated by `,`. Each group is `<indices>:<verb>` where `<indices>` is one or more comma-joined integers (e.g. `1,3:m` or `2:f`). Verbs are `m`, `f`, or `s`. Every pending item in the section must appear in exactly one group; missing indices are treated as `s` only if the user did not list them — but if the parser sees any group at all, only listed indices are touched and the rest are left unchanged (effectively `s`).
 
   Concretely: groups are tokenized by splitting the input on `,` while respecting the `:verb` suffix. The simplest reliable parse: split on `,`, then walk tokens left-to-right; a token of the form `<int>:<verb>` closes the current pending group with that verb, while a bare `<int>` joins the pending group.
 
@@ -95,7 +97,7 @@ Parse the response. Whitespace around tokens is ignored. Accepted shapes:
 
 - Unknown verb anywhere (`all:x`, `1:z`, `all:f`, `all:r`).
 - Malformed group (e.g. `1,3` with no `:verb`, `:m` with no index, trailing `,`, empty token).
-- Out-of-range index (less than `1` or greater than `<N>`).
+- Index that is not a pending item of the section (out of range, or an auto-run item).
 - Duplicate indices across groups (same item appears twice).
 - Mixing `all:*` with index groups in the same input.
 
@@ -111,9 +113,9 @@ If the batch input is empty, proceed to step 4a–4c for this section. If a non-
 
 #### 4-batch-apply. Apply `all:m` and `all:s`
 
-When the batch decision for a section is `all:m`, record the per-item tuples directly without prompting: every index `i` in the section becomes `(section, i, pass)`. Step 5 will then rewrite every `- [ ] ` to `- [x] ` in that section's block in a single body edit. The Notes line in step 6 collects this as `<N> pass / 0 fail / 0 skip` for the section (using the AC/TP combined format described in step 6 when both sections are walked).
+When the batch decision for a section is `all:m`, record the per-item tuples directly without prompting: every pending index `i` in the section becomes `(section, i, pass)`. Step 5 will then rewrite every `- [ ] ` to `- [x] ` in that section's block in a single body edit. The Notes line in step 6 collects this as `<N> pass / 0 fail / 0 skip` for the section (using the AC/TP combined format described in step 6 when both sections are walked).
 
-When the batch decision is `all:s`, record every index `i` as `(section, i, skip)`. Step 5 makes **no body changes** to that section's block — every tick stays exactly as it was. The Notes line in step 6 collects this as `0 pass / 0 fail / <N> skip` for the section.
+When the batch decision is `all:s`, record every pending index `i` as `(section, i, skip)`. Step 5 makes **no body changes** to that section's block — every tick stays exactly as it was. The Notes line in step 6 collects this as `0 pass / 0 fail / <N> skip` for the section.
 
 Neither mode prompts the user further for this section; both feed straight into the same batched body write as the walk path.
 
@@ -125,7 +127,7 @@ When the batch decision parses into one or more `<indices>:<verb>` groups, fan o
 - `s` group → each listed index becomes `(section, i, skip)`. Step 5 leaves those lines unchanged.
 - `f` group → each listed index becomes `(section, i, fail, note)` with a **shared** `note` collected once for the whole group (step 4-batch-fail). Step 5 forces those lines to `- [ ] ` (untick if previously ticked — failing now is the truth, same rule as the walk).
 
-Indices in the section that were **not** listed in any group default to `(section, i, skip)` — same effect as an unwalked item.
+Pending indices in the section that were **not** listed in any group default to `(section, i, skip)` — same effect as an unwalked item.
 
 Step 6 aggregates these tuples into the single `[test] X pass / Y fail / Z skip` half for the section (combined into the AC/TP line when both sections are walked). The per-failure sub-line in step 6 uses the **shared group note** for every index in an `f` group, so a `2,4:f` group with note `"flaky timer"` produces:
 
@@ -146,9 +148,9 @@ Record the same note on every `(section, i, fail, note)` tuple in that group (em
 
 #### 4-walk. Walk items one at a time
 
-If the batch step returned empty for this section, walk it one at a time. For each item, do steps 4a–4c. The prompt header in 4b should clarify which section the item belongs to.
+If the batch step returned empty for this section, walk its **pending** items one at a time (never the auto-run ones). For each item, do steps 4a–4c. The prompt header in 4b should clarify which section the item belongs to.
 
-Skip 4-walk entirely for any section that was fully resolved by a batch decision.
+Skip 4-walk entirely for any section that was fully resolved by a batch decision or has zero pending items.
 
 #### 4a. Suggest how to verify
 
