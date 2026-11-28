@@ -226,15 +226,17 @@ A failed auto-run item records `(section, i, fail, note)` where `note` = exit co
 
 Fetch the body, rewrite **both** the `## Acceptance` block and the `## Test Plan` block in place (only the sections that were walked):
 
-- For every item marked `pass` (whether by walk `r` exit 0, walk `m`, or batch `all:m`), change `- [ ] ` to `- [x] ` in its own section.
-- For `fail`, force the item to `- [ ] ` in its own section (untick it even if it was previously ticked — failing now is the truth).
+Auto-run results (step 4) and prompted results (walk / batch) feed the **same** `(section, index, decision, note?)` tuple list.
+
+- For every item marked `pass` (whether by auto-run exit 0, walk `r` exit 0, walk `m`, or batch `all:m`), change `- [ ] ` to `- [x] ` in its own section.
+- For `fail` (auto-run or prompted), force the item to `- [ ] ` in its own section (untick it even if it was previously ticked — failing now is the truth).
 - For `skip` (whether walked `s` or batch `all:s`), leave the line unchanged.
 
 For `all:s`, the entire section block is unchanged — no body edit at all for that section.
 
 A failed AC item unticks the AC line; a failed TP item unticks the TP line. Never cross sections — index `2` in AC and index `2` in TP are independent.
 
-Use the same body-fetch / edit-in-place / `gh issue edit --body-file` pattern as `/solo:start` and `/solo:done`.
+Use the same body-fetch / edit-in-place / `gh issue edit --body-file` pattern as `/solo:start` and `/solo:done` — still a single write at the end, covering auto-run and prompted results together.
 
 ### 6. Record a Notes entry
 
@@ -246,7 +248,7 @@ Append a single line under `## Notes` (one section edit, batched with step 5), s
 
 If a section was skipped because it was skippable, omit its half (e.g. `[test] TP 3 pass / 0 fail / 0 skip` when AC was empty; `[test] AC 4 pass / 0 fail / 1 skip` when TP was empty).
 
-If `<F_ac> + <F_tp> > 0`, also append a sub-line per failure with the user's note (or `(no note)`), tagged with section + index so the failing item is unambiguous:
+Auto-run and prompted tuples are counted together. If `<F_ac> + <F_tp> > 0`, also append a sub-line per failure with the note (the user's, or the auto-run exit code + evidence; `(no note)` if empty), tagged with section + index so the failing item is unambiguous:
 
 ```
 - <YYYY-MM-DD>: [test] AC 4 pass / 0 fail / 1 skip / TP 3 pass / 1 fail / 0 skip
