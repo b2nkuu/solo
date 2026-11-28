@@ -42,20 +42,24 @@ If both lists are empty: print `📭 Inbox is empty.` and stop.
 
 ### 3. Present the batch
 
-Render a numbered list of inbox items with their current type:
+Render a numbered list: inbox items first, then unlabeled items. `<count>` covers both.
 
 ```
 📋 Inbox (<count>):
   [1] #<n> [<type>] @<login> <title>
   [2] #<n> [<type>] @<login> <title>
+  [3] #<n> [<type>] (unlabeled) @<login> <title>
+  [4] #<n> [<type> (guessed)] (unlabeled) @<login> <title>
   …
 ```
+
+**Type guess:** for an item with no `type:*` label (normally an unlabeled one), guess the type from title + body with the same keyword rules as `commands/capture.md` step 3 "Infer type from text" (fallback `type:task`) and render it as `[<type> (guessed)]`. Never overwrite an existing `type:*`.
 
 **Assignee prefix:** between the `[type]` bracket and `<title>`, render the issue's assignees as `@<login>` (or `@a,@b` joined by commas for multiple, no spaces). Drop the prefix entirely (no `@?`, no placeholder) when the assignee array is empty. Rendering is gated by `display.show_assignee` (read in step 1): explicit `true`/`false` overrides; unset is auto — on when any fetched inbox issue carries an assignee, off otherwise.
 
 Then ask the user once for a batch decision. Accept either:
 
-- **One-line shorthand per item:** `1: high m` (priority size), `2: low xs milestone:v1`, `3: skip` (leave in inbox).
+- **One-line shorthand per item:** `1: high m` (priority size), `2: low xs milestone:v1`, `3: skip` (leave as is — an inbox item stays in inbox, an unlabeled item stays unlabeled).
 - **Bulk:** `all: med m` to apply the same priority/size to every item.
 
 Allowed values:
@@ -74,10 +78,10 @@ Allowed values:
 
    [b]reakdown — let me suggest sub-issues
    [k]eep as xl   — plan anyway
-   [s]kip          — leave in inbox
+   [s]kip          — leave as is
 ```
 
-On `b`, run the **xl breakdown flow** (below) for that item, then move to the next xl item. On `k`, allow `xl` and continue. On `s`, drop the item from this plan pass and leave it in `status:inbox`. Only after every xl item has been resolved do you proceed to step 4.
+On `b`, run the **xl breakdown flow** (below) for that item, then move to the next xl item. On `k`, allow `xl` and continue. On `s`, drop the item from this plan pass and leave it as is (`status:inbox` or unlabeled). Only after every xl item has been resolved do you proceed to step 4.
 
 `xl` is allowed (it's just a flag for "needs breakdown"), but solo follows trunk-based development — long-lived branches are an anti-pattern.
 
@@ -129,11 +133,12 @@ Before applying any changes, print:
 About to apply:
   #<n>  +priority:high  +size:m   inbox → planned
   #<n>  +priority:low   +size:xs  +milestone:v1   inbox → planned
+  #<n>  +type:bug  +priority:med  +size:s            unlabeled → planned
   #<n>  (skipped)
 Confirm? [y/N]
 ```
 
-Only `y` proceeds. Anything else aborts with no changes.
+Rows for items with a guessed type show `+type:<guess>`; unlabeled rows read `unlabeled → planned`. Only `y` proceeds. Anything else aborts with no changes.
 
 ### 5. Apply
 
