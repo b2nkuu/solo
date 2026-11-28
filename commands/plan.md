@@ -155,13 +155,24 @@ For each non-skipped item:
    gh label create "size:l"  --color "7c3aed" --force --repo <owner/repo>
    gh label create "size:xl" --color "6d28d9" --force --repo <owner/repo>
    gh label create "status:planned" --color "fbbf24" --force --repo <owner/repo>
+   gh label create "type:feature"  --color "1f77b4" --force --repo <owner/repo>
+   gh label create "type:bug"      --color "d62728" --force --repo <owner/repo>
+   gh label create "type:task"     --color "2ca02c" --force --repo <owner/repo>
+   gh label create "type:idea"     --color "9467bd" --force --repo <owner/repo>
+   gh label create "type:research" --color "17becf" --force --repo <owner/repo>
    ```
-   (Only create the ones you actually need; the `--force` keeps it idempotent.)
+   (The `type:*` labels are needed only for guessed types on items lacking one. Only create the ones you actually need; the `--force` keeps it idempotent.)
 2. Apply labels + status swap in one edit:
    ```bash
    gh issue edit <n> --repo <owner/repo> \
      --add-label "priority:<x>,size:<y>,status:planned" \
      --remove-label "status:inbox" \
+     [--milestone "<name>"]
+   ```
+   For an **unlabeled** item, add the guessed type (when it had no `type:*`) and omit `--remove-label` — there is no `status:inbox` to remove, and `status:inbox` is never added:
+   ```bash
+   gh issue edit <n> --repo <owner/repo> \
+     --add-label "[type:<guess>,]priority:<x>,size:<y>,status:planned" \
      [--milestone "<name>"]
    ```
 
