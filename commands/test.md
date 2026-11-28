@@ -176,6 +176,13 @@ Do **not** propose `bun test ...`, `pytest`, `cargo test`, or other test-runner 
 
 Never invent file paths or commands that depend on tools the project clearly does not use.
 
+**Confidence classification.** After suggesting, classify every item:
+
+- **AUTO-RUN** — the suggestion is a concrete read-only command: `grep` / `rg` / code lookup, test runner, lint / type-check, or a repo script that writes nothing outside a temp dir.
+- **NEEDS-PROMPT** — the suggestion is `(manual — verify yourself)` or `(no suggestion …)`, or a side-effecting command: `git push` / `git commit`, writes outside the repo, network writes (`gh issue edit`, `curl -X POST`, …), deleting files.
+
+When unsure → NEEDS-PROMPT.
+
 #### 4b. Prompt
 
 ```
