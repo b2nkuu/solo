@@ -1,11 +1,11 @@
 ---
-description: Review inbox and plan tasks (set priority, size, status)
+description: Review inbox (and unlabeled open issues) and plan tasks (set priority, size, status)
 allowed-tools: [Bash]
 ---
 
 # /solo:plan
 
-Turn raw captures from the Inbox into planned work. Be efficient — batch the decisions.
+Turn raw captures from the Inbox — plus open issues that carry no `status:*` label (opened via GitHub web / `gh issue create`) — into planned work. Be efficient — batch the decisions.
 
 Also offers a backfill pass for legacy issues missing a milestone (step 8) when strict milestone mode is on.
 
@@ -19,7 +19,7 @@ Also offers a backfill pass for legacy issues missing a milestone (step 8) when 
 
 The `language:` value drives the prose language of the AC + Test Plan suggestions in step 6. Section headings (`## Acceptance`, `## Test Plan`) and machine-parsed markers stay in English regardless — see step 6 for the rule.
 
-### 2. Fetch inbox
+### 2. Fetch inbox + unlabeled
 
 ```bash
 gh issue list --repo <owner/repo> --state open \
@@ -27,9 +27,18 @@ gh issue list --repo <owner/repo> --state open \
   --json number,title,labels,assignees
 ```
 
+Then collect open issues that carry no `status:*` label at all:
+
+```bash
+gh issue list --repo <owner/repo> --state open --limit 200 \
+  --json number,title,body,labels,assignees
+```
+
+Filter client-side: keep an issue only when none of its `labels[].name` starts with `status:`. Mark these items `unlabeled` (inbox items are not marked). Issues carrying any other `status:*` (planned / in-progress / blocked / done) are not pulled in.
+
 `assignees` is an array of objects; the `.login` of each entry is used by the renderer in step 3 to prefix the title (see `display.show_assignee` config). An empty array means unassigned.
 
-If empty: print `📭 Inbox is empty.` and stop.
+If both lists are empty: print `📭 Inbox is empty.` and stop.
 
 ### 3. Present the batch
 
