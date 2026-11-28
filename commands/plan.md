@@ -55,7 +55,7 @@ Render a numbered list: inbox items first, then unlabeled items. `<count>` cover
 
 **Type guess:** for an item with no `type:*` label (normally an unlabeled one), guess the type from title + body with the same keyword rules as `commands/capture.md` step 3 "Infer type from text" (fallback `type:task`) and render it as `[<type> (guessed)]`. Never overwrite an existing `type:*`.
 
-**Assignee prefix:** between the `[type]` bracket and `<title>`, render the issue's assignees as `@<login>` (or `@a,@b` joined by commas for multiple, no spaces). Drop the prefix entirely (no `@?`, no placeholder) when the assignee array is empty. Rendering is gated by `display.show_assignee` (read in step 1): explicit `true`/`false` overrides; unset is auto — on when any fetched inbox issue carries an assignee, off otherwise.
+**Assignee prefix:** between the `[type]` bracket and `<title>`, render the issue's assignees as `@<login>` (or `@a,@b` joined by commas for multiple, no spaces). Drop the prefix entirely (no `@?`, no placeholder) when the assignee array is empty. Rendering is gated by `display.show_assignee` (read in step 1): explicit `true`/`false` overrides; unset is auto — on when any fetched issue (inbox or unlabeled) carries an assignee, off otherwise.
 
 Then ask the user once for a batch decision. Accept either:
 
