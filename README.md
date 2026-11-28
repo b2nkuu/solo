@@ -56,7 +56,7 @@ You don't need `/solo:init` to start capturing — `/solo:capture` works out of 
 | `/solo:start` | Mark in-progress + create branch (single issue) | `<issue#> [--force]` |
 | `/solo:fast-track` | Capture + plan + start in one shot (size:xs / size:s only) | `"<title>" [<priority> <size>] [--no-branch]` |
 | `/solo:loop` | Run every planned issue end-to-end autonomously (start → implement → test → done + PR; with `review.check` set, also answers PR review findings) | — |
-| `/solo:test` | Walk the test plan, run or verify each item, tick passed | `<issue#>` |
+| `/solo:test` | Walk AC + test plan: confident read-only checks auto-run, only manual/unsure/side-effecting items prompt; tick passed | `<issue#>` |
 | `/solo:done` | Record outcome + close + open a rich PR (Summary + AC + Test Plan + Notes); refuses on unticked AC/Test Plan unless `--force`; with `review.check` set, answers PR review findings then watches for merge | `<issue#> [--force]` |
 | `/solo:plan` | Triage the Inbox (and open issues with no `status:*` label) into planned work | — |
 | `/solo:retro` | Reflect on closed work — cycle time + rework from issue metadata | `[<milestone> \| --since <date> \| --last <N>]` |
@@ -86,7 +86,7 @@ Every issue body has an `## Acceptance` and `## Test Plan` section. They start b
 
 - **At plan time.** `/solo:plan` asks once per item if you want it to suggest Acceptance Criteria and a Test Plan from the title, the `## What` line, and the issue's `type:*`. You can accept (`Y`), paste your own (`edit`), or skip — nothing is written without confirmation.
 - **At start time.** `/solo:start` prints both sections after creating the branch so you see the goalposts and verification steps as you switch into the work.
-- **At verify time.** `/solo:test <n>` walks the `## Test Plan` one item at a time, suggests a concrete way to verify each (a command to run, or "manual — verify yourself" for UI checks), and ticks what passes. Failures stay unticked and get a one-line note in `## Notes`. No status label changes — this is a verification pass, not a lifecycle step.
+- **At verify time.** `/solo:test <n>` walks the `## Test Plan`, suggests a concrete way to verify each item, runs confident read-only checks (grep, test runner, lint, repo scripts) automatically, and prompts only for manual, unsure, or side-effecting items; it ticks what passes. Failures stay unticked and get a one-line note in `## Notes`. No status label changes — this is a verification pass, not a lifecycle step.
 - **At close time.** `/solo:done` lists every remaining unticked checklist item alongside the outcome prompt and offers `Tick all? [Y/edit/n]` — the common "everything done" case is one keystroke; `edit` lets you tick a subset per section. If any AC or Test Plan item is still `- [ ]` after the prompt, `/solo:done` refuses to close — "closed" means the work and its verification both completed. Pass `--force` to override (e.g. an AC item that has genuinely gone obsolete); the slip is recorded in `## Notes` as `[done-forced]`.
 
 The sections stay parseable Markdown checkboxes, so the issue page on GitHub doubles as the audit trail for what was promised, what was tested, and what shipped.
